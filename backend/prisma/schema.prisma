@@ -1,0 +1,59 @@
+// This is the Prisma schema file.
+// It defines your database models and relationships.
+// Run `npx prisma migrate dev` to apply changes to your database.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum TokenType {
+  REFRESH       // Long-lived token for session renewal
+  RESET         // Password reset token (short-lived)
+  VERIFY        // Email verification token
+}
+
+// ─── Models ──────────────────────────────────────────────────────────────────
+
+model User {
+  id          String    @id @default(cuid())
+  name        String
+  email       String    @unique
+  password    String                        // bcrypt hash – never store plain text
+  role        Role      @default(USER)
+  avatar      String?                       // relative path: uploads/filename.jpg
+  isVerified  Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // One user can have many tokens (refresh + reset + verify)
+  tokens      Token[]
+
+  @@map("users")
+}
+
+model Token {
+  id         String    @id @default(cuid())
+  token      String    @unique              // hashed or raw token string
+  type       TokenType
+  expiresAt  DateTime                       // hard expiry in DB
+  createdAt  DateTime  @default(now())
+
+  // Relation to User
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("tokens")
+}
